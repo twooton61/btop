@@ -2358,6 +2358,12 @@ namespace Draw {
 				height = Term::height - Gpu::total_height - gpus_extra_height;
 			} else {
 				height = max(8, (int)ceil((double)Term::height * (trim(boxes) == "cpu" ? 100 : height_p/(Gpu::shown+1) + (Gpu::shown != 0)*5) / 100));
+				//? Gpu boxes shrink to fit their stats, the cpu box takes the rows they free
+				if (Gpu::shown != 0) {
+					int gpus_fit_height = 0;
+					for (const auto& i : Gpu::shown_panels) gpus_fit_height += max(Gpu::min_height, 4 + Gpu::gpu_b_height_offsets[i]);
+					height = max(height, height * (Gpu::shown + 1) - gpus_fit_height);
+				}
 			}
 			if (height <= Term::height-gpus_extra_height) height += gpus_extra_height;
 		#else
@@ -2435,9 +2441,7 @@ namespace Draw {
 				int height = 0;
 				width = Term::width;
 				if (Cpu::shown)
-					if (not (Mem::shown or Net::shown or Proc::shown))
-						height = min_height;
-					else height = Cpu::height;
+					height = min_height; //? Grows to fit stats below, cpu box takes the rest
 				else
 					if (not (Mem::shown or Net::shown or Proc::shown))
 						height = (Term::height - total_height) / (Gpu::shown - i) + (i == 0) * ((Term::height - total_height) % (Gpu::shown - i));
