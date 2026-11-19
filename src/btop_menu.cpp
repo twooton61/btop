@@ -432,6 +432,11 @@ namespace Menu {
 				"\"user\" = User mode cpu usage.",
 				"\"system\" = Kernel mode cpu usage.",
 				"+ more depending on kernel.",
+		#ifdef __linux__
+				"",
+				"Battery:",
+				"\"bat-power\" = Watts in (up) and out (down).",
+		#endif
 		#ifdef GPU_SUPPORT
 				"",
 				"GPU:",
@@ -455,6 +460,11 @@ namespace Menu {
 				"\"user\" = User mode cpu usage.",
 				"\"system\" = Kernel mode cpu usage.",
 				"+ more depending on kernel.",
+		#ifdef __linux__
+				"",
+				"Battery:",
+				"\"bat-power\" = Watts in (up) and out (down).",
+		#endif
 		#ifdef GPU_SUPPORT
 				"",
 				"GPU:",

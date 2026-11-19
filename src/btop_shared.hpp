@@ -235,6 +235,11 @@ namespace Cpu {
 		array<double, 3> load_avg;
 		float usage_watts = 0;
 		std::optional<std::vector<std::int32_t>> active_cpus;
+		std::unordered_map<string, deque<long long>> bat_power = { // mW
+			{"charge", {}},
+			{"discharge", {}}
+		};
+		long long bat_power_max = 10000; // mW, graph scale for bat_power
 	};
 
 	//* Collect cpu stats and temperatures

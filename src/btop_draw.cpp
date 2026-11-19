@@ -646,6 +646,18 @@ namespace Cpu {
 			const int graph_default_width = x + width - b_width - 3;
 
 			auto init_graphs = [&](vector<Draw::Graph>& graphs, const int graph_height, int& graph_width, const string& graph_field, bool invert) {
+				//? Battery power: charging grows up and discharging grows down from a zero line, drawn if there is room
+				if (graph_field == "bat-power") {
+					const int zero_line = (graph_height > 2);
+					const int discharge_height = (graph_height > 1 ? (graph_height - zero_line + 1) / 2 : 0);
+					const int charge_height = graph_height - zero_line - discharge_height;
+					graphs.resize(discharge_height > 0 ? 2 : 1);
+					graph_width = graph_default_width;
+					graphs[0] = Draw::Graph{ graph_width, charge_height, "download", safeVal(cpu.bat_power, "charge"s), graph_symbol, false, true, cpu.bat_power_max };
+					if (graphs.size() > 1)
+						graphs[1] = Draw::Graph{ graph_width, discharge_height, "upload", safeVal(cpu.bat_power, "discharge"s), graph_symbol, true, true, cpu.bat_power_max };
+					return;
+				}
 			#ifdef GPU_SUPPORT
 				if (graph_field.starts_with("gpu")) {
 					if (graph_field.find("totals") != string::npos) {
@@ -809,6 +821,14 @@ namespace Cpu {
 			//? Cpu/Gpu graphs
 			out += Fx::ub + Mv::to(y + 1, x + 1);
 			auto draw_graphs = [&](vector<Draw::Graph>& graphs, const int graph_height, const int graph_width, const string& graph_field) {
+				if (graph_field == "bat-power") {
+					out += graphs[0](safeVal(cpu.bat_power, "charge"s), (data_same or redraw));
+					if (graph_height > 2)
+						out += Mv::d(1) + Mv::l(graph_width) + Theme::c("graph_text") + "0W" + Theme::c("div_line") + Symbols::h_line * (graph_width - 2);
+					if (graphs.size() > 1)
+						out += Mv::d(1) + Mv::l(graph_width) + graphs[1](safeVal(cpu.bat_power, "discharge"s), (data_same or redraw));
+					return;
+				}
 			#ifdef GPU_SUPPORT
 				if (graph_field.starts_with("gpu"))
 					if (graph_field.ends_with("totals")) {
@@ -850,14 +870,32 @@ namespace Cpu {
 			}
 
 			//? Uptime
+			string upstr;
+			const int up_y = y + (single_graph or not Config::getB("cpu_invert_lower") ? 1 : height - 2);
 			if (Config::getB("show_uptime")) {
-				string upstr = sec_to_dhms(system_uptime());
+				upstr = sec_to_dhms(system_uptime());
 				if (upstr.size() > 8) {
 					upstr.resize(upstr.size() - 3);
 					upstr = trans(upstr);
 				}
-				out += Mv::to(y + (single_graph or not Config::getB("cpu_invert_lower") ? 1 : height - 2), x + 2)
+				out += Mv::to(up_y, x + 2)
 					+ Theme::c("graph_text") + "up" + Mv::r(1) + upstr;
+			}
+
+			//? Battery power scale at the top and bottom edges of its graph, moved past uptime if on the same row
+			const string bat_scale = fmt::format("{}W", cpu.bat_power_max / 1000);
+			auto bat_label = [&](const int label_y, const string& symbol) {
+				const int label_x = (not upstr.empty() and label_y == up_y ? x + 6 + (int)ulen(upstr) : x + 1);
+				out += Mv::to(label_y, label_x) + Theme::c("graph_text") + symbol + bat_scale;
+			};
+			if (graph_up_field == "bat-power") {
+				bat_label(y + 1, "▲");
+				if (graph_up_height > 1) bat_label(y + graph_up_height, "▼");
+			}
+			if (not single_graph and graph_lo_field == "bat-power") {
+				const int lo_y = y + graph_up_height + 1 + mid_line;
+				bat_label(lo_y, "▲");
+				if (graph_low_height > 1) bat_label(lo_y + graph_low_height - 1, "▼");
 			}
 
 		#ifdef __linux__

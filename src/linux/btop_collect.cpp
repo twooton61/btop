@@ -380,6 +380,9 @@ namespace Shared {
 		for (auto& [field, vec] : Cpu::current_cpu.cpu_percent) {
 			if (not vec.empty() and not v_contains(Cpu::available_fields, field)) Cpu::available_fields.push_back(field);
 		}
+		//? Offer battery power graph if a battery reports its power draw
+		if (const auto bat_watts = std::get<1>(Cpu::get_battery()); Cpu::has_battery and bat_watts != -1)
+			Cpu::available_fields.push_back("bat-power");
 		Cpu::cpuName = Cpu::get_cpuName();
 		Cpu::got_sensors = Cpu::get_sensors();
 		for (const auto& [sensor, ignored] : Cpu::found_sensors) {
@@ -1029,6 +1032,30 @@ namespace Cpu {
 		return {percent, watts, seconds, status};
 	}
 
+	//* Add current battery power to history split by direction, rescale graph when the peak changes
+	void update_bat_power(cpu_info& cpu, bool redraw_graph) {
+		const auto& [percent, watts, seconds, status] = current_bat;
+		const long long milliwatts = (watts == -1 ? 0 : std::llround(std::abs(watts) * 1000));
+		//? Some drivers report discharge as negative power, others only through status
+		const bool discharging = (status == "discharging" or watts < 0);
+		cpu.bat_power.at("charge").push_back(discharging ? 0 : milliwatts);
+		cpu.bat_power.at("discharge").push_back(discharging ? milliwatts : 0);
+
+		long long peak = 0;
+		for (auto& [dir, vec] : cpu.bat_power) {
+			//? Reduce size if there are more values than needed for graph
+			while (cmp_greater(vec.size(), width * 2)) vec.pop_front();
+			peak = max(peak, std::ranges::max(vec));
+		}
+
+		//? Scale to the highest value in history, rounded up to whole 5 W steps with a 10 W minimum
+		const long long new_max = max(10000ll, (peak + 4999) / 5000 * 5000);
+		if (new_max != cpu.bat_power_max) {
+			cpu.bat_power_max = new_max;
+			if (redraw_graph) redraw = true;
+		}
+	}
+
 	long long get_cpuConsumptionUJoules()
 	{
 		long long consumption = -1;
@@ -1235,8 +1262,11 @@ namespace Cpu {
 		if (Config::getB("check_temp") and got_sensors)
 			update_sensors();
 
-		if (Config::getB("show_battery") and has_battery)
+		const bool bat_graph = (Config::getS("cpu_graph_upper") == "bat-power" or Config::getS("cpu_graph_lower") == "bat-power");
+		if ((Config::getB("show_battery") or bat_graph) and has_battery) {
 			current_bat = get_battery();
+			update_bat_power(cpu, bat_graph);
+		}
 
 		if (Config::getB("show_cpu_watts") and supports_watts)
 			current_cpu.usage_watts = get_cpuConsumptionWatts();
