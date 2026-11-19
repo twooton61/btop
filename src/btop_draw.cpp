@@ -653,9 +653,9 @@ namespace Cpu {
 					const int charge_height = graph_height - zero_line - discharge_height;
 					graphs.resize(discharge_height > 0 ? 2 : 1);
 					graph_width = graph_default_width;
-					graphs[0] = Draw::Graph{ graph_width, charge_height, "download", safeVal(cpu.bat_power, "charge"s), graph_symbol, false, true, cpu.bat_power_max };
+					graphs[0] = Draw::Graph{ graph_width, charge_height, "download", safeVal(cpu.bat_power, "charge"s), graph_symbol, false, true, cpu.bat_charge_max };
 					if (graphs.size() > 1)
-						graphs[1] = Draw::Graph{ graph_width, discharge_height, "upload", safeVal(cpu.bat_power, "discharge"s), graph_symbol, true, true, cpu.bat_power_max };
+						graphs[1] = Draw::Graph{ graph_width, discharge_height, "upload", safeVal(cpu.bat_power, "discharge"s), graph_symbol, true, true, cpu.bat_discharge_max };
 					return;
 				}
 			#ifdef GPU_SUPPORT
@@ -899,14 +899,15 @@ namespace Cpu {
 				out += Mv::to(label_y, label_x) + Theme::c("graph_text") + text;
 			};
 			const int lo_y = y + graph_up_height + 1 + mid_line;
-			const string bat_scale = fmt::format("{}W", cpu.bat_power_max / 1000);
+			const string charge_scale = fmt::format("▲{}W", cpu.bat_charge_max / 1000);
+			const string discharge_scale = fmt::format("▼{}W", cpu.bat_discharge_max / 1000);
 			if (graph_up_field == "bat-power") {
-				scale_label(y + 1, "▲" + bat_scale);
-				if (graph_up_height > 1) scale_label(y + graph_up_height, "▼" + bat_scale);
+				scale_label(y + 1, charge_scale);
+				if (graph_up_height > 1) scale_label(y + graph_up_height, discharge_scale);
 			}
 			if (not single_graph and graph_lo_field == "bat-power") {
-				scale_label(lo_y, "▲" + bat_scale);
-				if (graph_low_height > 1) scale_label(lo_y + graph_low_height - 1, "▼" + bat_scale);
+				scale_label(lo_y, charge_scale);
+				if (graph_low_height > 1) scale_label(lo_y + graph_low_height - 1, discharge_scale);
 			}
 		#ifdef GPU_SUPPORT
 			const string pwr_scale = fmt::format("{}W", Gpu::pwr_used_max / 1000);

@@ -441,6 +441,7 @@ namespace Cpu {
 	string cpuHz;
 	bool has_battery = true;
 	tuple<int, float, long, string> current_bat;
+	long long bat_rate_1c = 0; // mW, design capacity of the selected battery charged in one hour
 
 	const array time_names {
 		"user"s, "nice"s, "system"s, "idle"s, "iowait"s,
@@ -835,6 +836,7 @@ namespace Cpu {
 		string device_type;
 		bool use_energy_or_charge = true;
 		bool use_power = true;
+		long long rate_1c = 0;
 	};
 
 	auto get_battery() -> tuple<int, float, long, string> {
@@ -892,6 +894,14 @@ namespace Cpu {
 							new_bat.use_power = false;
 						}
 
+						//? Design capacity as a 1C rate, the fastest most laptop batteries are designed to charge
+						try {
+							if (fs::exists(bat_dir / "energy_full_design"))
+								new_bat.rate_1c = stoll(readfile(bat_dir / "energy_full_design")) / 1000;
+							else if (fs::exists(bat_dir / "charge_full_design") and fs::exists(bat_dir / "voltage_min_design"))
+								new_bat.rate_1c = std::llround(stod(readfile(bat_dir / "charge_full_design")) * stod(readfile(bat_dir / "voltage_min_design")) / 1e9);
+						} catch (...) { }
+
 						if (fs::exists(bat_dir / "AC0/online")) new_bat.online = bat_dir / "AC0/online";
 						else if (fs::exists(bat_dir / "AC/online")) new_bat.online = bat_dir / "AC/online";
 
@@ -922,6 +932,7 @@ namespace Cpu {
 		}
 
 		auto& b = (battery_sel != "Auto" and batteries.contains(battery_sel) ? batteries.at(battery_sel) : batteries.at(auto_sel));
+		bat_rate_1c = b.rate_1c;
 
 		int percent = -1;
 		long seconds = -1;
@@ -1048,16 +1059,16 @@ namespace Cpu {
 		cpu.bat_power.at("charge").push_back(discharging ? 0 : milliwatts);
 		cpu.bat_power.at("discharge").push_back(discharging ? milliwatts : 0);
 
-		long long peak = 0;
-		for (auto& [dir, vec] : cpu.bat_power) {
-			//? Reduce size if there are more values than needed for graph
+		//? Reduce size if there are more values than needed for graph
+		for (auto& [dir, vec] : cpu.bat_power)
 			while (cmp_greater(vec.size(), width * 2)) vec.pop_front();
-			peak = max(peak, std::ranges::max(vec));
-		}
 
-		const long long new_max = power_graph_max(peak);
-		if (new_max != cpu.bat_power_max) {
-			cpu.bat_power_max = new_max;
+		//? Charging is scaled to the battery's 1C rate when known, discharging to its recent peak
+		const long long charge_max = (bat_rate_1c > 0 ? bat_rate_1c : power_graph_max(std::ranges::max(cpu.bat_power.at("charge"))));
+		const long long discharge_max = power_graph_max(std::ranges::max(cpu.bat_power.at("discharge")));
+		if (charge_max != cpu.bat_charge_max or discharge_max != cpu.bat_discharge_max) {
+			cpu.bat_charge_max = charge_max;
+			cpu.bat_discharge_max = discharge_max;
 			if (redraw_graph) redraw = true;
 		}
 	}

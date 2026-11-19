@@ -241,7 +241,8 @@ namespace Cpu {
 			{"charge", {}},
 			{"discharge", {}}
 		};
-		long long bat_power_max = 10000; // mW, graph scale for bat_power
+		long long bat_charge_max = 10000; // mW, graph scale for charging
+		long long bat_discharge_max = 10000; // mW, graph scale for discharging
 	};
 
 	//* Collect cpu stats and temperatures
