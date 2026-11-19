@@ -512,6 +512,7 @@ namespace Runner {
 					Config::getS("cpu_graph_lower").starts_with("gpu-")
 					or (Config::getS("cpu_graph_lower") == "Auto")
 					or Config::getS("cpu_graph_upper").starts_with("gpu-")
+					or Config::getS("cpu_graph_upper") == "pwr-used" or Config::getS("cpu_graph_lower") == "pwr-used"
 					or (Gpu::shown == 0 and Config::getS("show_gpu_info") != "Off")
 				);
 

@@ -121,6 +121,8 @@ namespace Gpu {
 	extern vector<string> gpu_names;
 	extern vector<int> gpu_b_height_offsets;
 	extern long long gpu_pwr_total_max;
+	extern deque<long long> pwr_used; // mW, total of all gpu power sensors
+	extern long long pwr_used_max; // mW, graph scale for pwr_used
 
 	extern std::unordered_map<string, deque<long long>> shared_gpu_percent; // averages, power/vram total
 

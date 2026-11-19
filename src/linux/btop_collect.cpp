@@ -413,6 +413,8 @@ namespace Shared {
 				Cpu::available_fields.push_back(key);
 			for (auto const& [key, _] : Gpu::shared_gpu_percent)
 				Cpu::available_fields.push_back(key);
+			if (std::ranges::any_of(Gpu::gpus, [](const auto& gpu) { return gpu.supported_functions.pwr_usage; }))
+				Cpu::available_fields.push_back("pwr-used");
 
 			using namespace Gpu;
 			count = gpus.size();
@@ -1032,6 +1034,11 @@ namespace Cpu {
 		return {percent, watts, seconds, status};
 	}
 
+	//* Graph scale for a power history in mW: the peak rounded up to whole 5 W steps, at least 10 W
+	long long power_graph_max(long long peak) {
+		return max(10000ll, (peak + 4999) / 5000 * 5000);
+	}
+
 	//* Add current battery power to history split by direction, rescale graph when the peak changes
 	void update_bat_power(cpu_info& cpu, bool redraw_graph) {
 		const auto& [percent, watts, seconds, status] = current_bat;
@@ -1048,8 +1055,7 @@ namespace Cpu {
 			peak = max(peak, std::ranges::max(vec));
 		}
 
-		//? Scale to the highest value in history, rounded up to whole 5 W steps with a 10 W minimum
-		const long long new_max = max(10000ll, (peak + 4999) / 5000 * 5000);
+		const long long new_max = power_graph_max(peak);
 		if (new_max != cpu.bat_power_max) {
 			cpu.bat_power_max = new_max;
 			if (redraw_graph) redraw = true;
@@ -2287,6 +2293,14 @@ namespace Gpu {
 			shared_gpu_percent.at("gpu-vram-total").push_back(static_cast<long long>(round(mem_usage_total * 100.0 / mem_total)));
 		if (gpu_pwr_total_max != 0)
 			shared_gpu_percent.at("gpu-pwr-total").push_back(clamp(static_cast<long long>(round(pwr_total * 100.0 / gpu_pwr_total_max)), 0ll, 100ll));
+
+		//? Power used graph in watts, on AMD APUs the integrated gpu sensor includes the cpu cores
+		pwr_used.push_back(pwr_total);		if (width != 0)
+			while (cmp_greater(pwr_used.size(), width * 2)) pwr_used.pop_front();
+		if (const long long new_max = Cpu::power_graph_max(std::ranges::max(pwr_used)); new_max != pwr_used_max) {
+			pwr_used_max = new_max;
+			if (Config::getS("cpu_graph_upper") == "pwr-used" or Config::getS("cpu_graph_lower") == "pwr-used") Cpu::redraw = true;
+		}
 
 		if (width != 0) {
 			while (cmp_greater(shared_gpu_percent.at("gpu-average").size(), width * 2)) shared_gpu_percent.at("gpu-average").pop_front();

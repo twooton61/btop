@@ -90,6 +90,8 @@ namespace Gpu {
 		{"gpu-pwr-total", {}},
 	};
 	long long gpu_pwr_total_max = 0;
+	deque<long long> pwr_used;
+	long long pwr_used_max = 10000;
 }
 #endif
 

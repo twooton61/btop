@@ -659,6 +659,13 @@ namespace Cpu {
 					return;
 				}
 			#ifdef GPU_SUPPORT
+				//? Power used: total of all gpu power sensors in watts
+				if (graph_field == "pwr-used") {
+					graphs.resize(1);
+					graph_width = graph_default_width;
+					graphs[0] = Draw::Graph{ graph_width, graph_height, "cached", Gpu::pwr_used, graph_symbol, invert, true, Gpu::pwr_used_max };
+					return;
+				}
 				if (graph_field.starts_with("gpu")) {
 					if (graph_field.find("totals") != string::npos) {
 						graphs.resize(gpus.size());
@@ -830,6 +837,10 @@ namespace Cpu {
 					return;
 				}
 			#ifdef GPU_SUPPORT
+				if (graph_field == "pwr-used") {
+					out += graphs[0](Gpu::pwr_used, (data_same or redraw));
+					return;
+				}
 				if (graph_field.starts_with("gpu"))
 					if (graph_field.ends_with("totals")) {
 						int gpu_drawn = 0;
@@ -882,21 +893,33 @@ namespace Cpu {
 					+ Theme::c("graph_text") + "up" + Mv::r(1) + upstr;
 			}
 
-			//? Battery power scale at the top and bottom edges of its graph, moved past uptime if on the same row
-			const string bat_scale = fmt::format("{}W", cpu.bat_power_max / 1000);
-			auto bat_label = [&](const int label_y, const string& symbol) {
+			//? Power graph scales at the top and bottom edges of their graphs, moved past uptime if on the same row
+			auto scale_label = [&](const int label_y, const string& text) {
 				const int label_x = (not upstr.empty() and label_y == up_y ? x + 6 + (int)ulen(upstr) : x + 1);
-				out += Mv::to(label_y, label_x) + Theme::c("graph_text") + symbol + bat_scale;
+				out += Mv::to(label_y, label_x) + Theme::c("graph_text") + text;
 			};
+			const int lo_y = y + graph_up_height + 1 + mid_line;
+			const string bat_scale = fmt::format("{}W", cpu.bat_power_max / 1000);
 			if (graph_up_field == "bat-power") {
-				bat_label(y + 1, "▲");
-				if (graph_up_height > 1) bat_label(y + graph_up_height, "▼");
+				scale_label(y + 1, "▲" + bat_scale);
+				if (graph_up_height > 1) scale_label(y + graph_up_height, "▼" + bat_scale);
 			}
 			if (not single_graph and graph_lo_field == "bat-power") {
-				const int lo_y = y + graph_up_height + 1 + mid_line;
-				bat_label(lo_y, "▲");
-				if (graph_low_height > 1) bat_label(lo_y + graph_low_height - 1, "▼");
+				scale_label(lo_y, "▲" + bat_scale);
+				if (graph_low_height > 1) scale_label(lo_y + graph_low_height - 1, "▼" + bat_scale);
 			}
+		#ifdef GPU_SUPPORT
+			const string pwr_scale = fmt::format("{}W", Gpu::pwr_used_max / 1000);
+			if (graph_up_field == "pwr-used") {
+				scale_label(y + 1, pwr_scale);
+				if (graph_up_height > 1) scale_label(y + graph_up_height, "0W");
+			}
+			if (not single_graph and graph_lo_field == "pwr-used") {
+				const bool invert = Config::getB("cpu_invert_lower");
+				scale_label(invert ? lo_y + graph_low_height - 1 : lo_y, pwr_scale);
+				if (graph_low_height > 1) scale_label(invert ? lo_y : lo_y + graph_low_height - 1, "0W");
+			}
+		#endif
 
 		#ifdef __linux__
 			const bool freq_range = Config::getS("freq_mode") == "range";

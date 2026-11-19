@@ -434,8 +434,11 @@ namespace Menu {
 				"+ more depending on kernel.",
 		#ifdef __linux__
 				"",
-				"Battery:",
+				"Power:",
 				"\"bat-power\" = Watts in (up) and out (down).",
+			#ifdef GPU_SUPPORT
+				"\"pwr-used\" = GPU watts, incl. CPU on APUs.",
+			#endif
 		#endif
 		#ifdef GPU_SUPPORT
 				"",
@@ -462,8 +465,11 @@ namespace Menu {
 				"+ more depending on kernel.",
 		#ifdef __linux__
 				"",
-				"Battery:",
+				"Power:",
 				"\"bat-power\" = Watts in (up) and out (down).",
+			#ifdef GPU_SUPPORT
+				"\"pwr-used\" = GPU watts, incl. CPU on APUs.",
+			#endif
 		#endif
 		#ifdef GPU_SUPPORT
 				"",
